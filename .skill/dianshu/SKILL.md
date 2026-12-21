@@ -3,16 +3,16 @@ name: dianshu
 description: |
   典枢数据平台 MCP 服务 —— AI Agent 对接数据交易市场。当用户提到「数据」「数据集」「下载」「API」「典枢」，
   或需要查已购/搜市场/调用 API 时使用。覆盖登录、订单、下载解密、数据 API、市场搜索、钱包等全部能力。
-version: "v1.0.3"
+version: "v1.1.0"
 homepage: "https://dianshudata.com"
 metadata:
   hermes:
-    related_skills: [dianshu/login, dianshu/order, dianshu/search, dianshu/api]
+    related_skills: [dianshu/login, dianshu/order, dianshu/search, dianshu/api, dianshu/article]
 ---
 
 # 典枢 MCP 服务使用指南
 
-> 当前 v1.0.3 | 最新：[GitHub Releases](https://github.com/YeeZTech/dianshu-mcp/releases) | [Gitee Releases](https://gitee.com/YeeZTech/dianshu-mcp/releases)
+> 当前 v1.1.0 | 最新：[GitHub Releases](https://github.com/YeeZTech/dianshu-mcp/releases) | [Gitee Releases](https://gitee.com/YeeZTech/dianshu-mcp/releases)
 
 ---
 
@@ -36,11 +36,11 @@ metadata:
 
 1. 访问 https://github.com/YeeZTech/dianshu-mcp/releases/latest 获取最新版本号
    （如 GitHub 不可达则尝试 https://gitee.com/YeeZTech/dianshu-mcp/releases）
-2. 与当前版本（v1.0.3）对比：
+2. 与当前版本（v1.1.0）对比：
    - 相同 → 跳过
    - 不同 → 回复：
      ```
-     ⚠️ 典枢 MCP 有新版本 {最新版本}，当前 v1.0.3
+     ⚠️ 典枢 MCP 有新版本 {最新版本}，当前 v1.1.0
      更新方法：重新下载最新 Release zip，解压替换二进制和 skills 目录
      GitHub: https://github.com/YeeZTech/dianshu-mcp/releases
      Gitee: https://gitee.com/YeeZTech/dianshu-mcp/releases
@@ -101,6 +101,14 @@ metadata:
 4. 要购买 → 引导至 dianshudata.com/dataDetail/{id}
 ```
 
+### 我的数据集与上下架
+
+- `my_datasets` 查看我发布的数据集，每条带上下架状态（已上架 / 已下架 / 待审核 / 审核不通过），以及下架原因或被拒时的审核意见。
+  - 可选 `status` 筛选：1 已上架、2 已下架、3 待审核、4 审核不通过；`keyword` 按数据集名称筛选。
+- `dataset_listing` 操作上下架：`action: "offline"` 立即下架（不是删除，市场不可见）；`action: "online"` 重新提交审核（状态变为「待审核」，审核通过后才自动上架，不是立刻恢复）。
+  - 只有「已上架」能下架；只有「已下架 / 审核不通过」能重新上架；审核中的数据集不能操作。
+  - 只有用户明确要求下架或重新上架时才调用；操作前先用 `my_datasets` 核对数据集 ID 和当前状态。
+
 ### 查钱包 / 个人资料
 
 | 用户说法 | 工具 |
@@ -108,6 +116,27 @@ metadata:
 | 我的余额 / 钱包 | `get_my_wallet` |
 | 交易记录 / 账单 | `list_wallet_transactions` |
 | 我的资料 | `get_my_profile` |
+
+### 发布数据集（两段式，不可撤销）
+
+前置：已登录（`check_login_status`），且已在典枢网站初始化钱包（发布要用用户私钥做加密封装与审计参数）；至少准备一张封面图（`cover` 或 `covers`，本地路径或 https 地址）。
+
+1. 先按 `dianshu/article` 写数据描述文章（用户明确说不需要时可写简短说明）：标题作文章 H1，正文含字段说明、分布统计、优势、样例、应用场景。然后调用 `publish_data` 生成发布草案：`source`（文件或目录的绝对路径，目录会先打成 zip）、`name`（精简标题，≤60 字）、`price`（元，最低 0.1）必填，`description` 传文章正文并设 `descFormat: "markdown"`，`cover` 或 `covers` 至少一张。这一步只读体检：不加密、不上传、不建集、不上链。
+2. 把返回的草案**逐项完整**展示给用户（名称、价格、文件类型、说明、标签、封面、文件数与大小、封装后大小估算、交付方式、审计模式、评估算法、分佣、确认码与有效期），等用户明确说「确认发布 / 就按这个发」。
+3. 用户明确同意后，才调用 `publish_confirm`（`draftId` + `confirmCode`，原样抄，别自己造）。
+
+> ⚠️ 用户没确认前严禁调用 `publish_confirm`。草案 30 分钟有效且只能执行一次；源数据或封面改过会被拒绝，要重新出草案。
+> 当前只支持公开交付（SL_PERMISSIVE）+ 平台审计或自有服务器审计（`auditType: 1` 时需 `serverUrl` + `serverPublicKey`）；不支持安全可控交付（SL_SECURED / SL_ADJUSTING，传 `controllable: true` 会报错）。
+
+参数补充：
+- `pattern` 不填按源文件后缀自动推断（目录为 `zip`），用来匹配评估算法；`algorithmId` 不填用该文件类型下第一条可用算法。
+- `tag` 多个用逗号/分号/顿号分隔，工具会归一成平台要求的分号格式。
+- `rcrFromSeller`、`datasetChargeRatio` 为 0~100 的百分比；`datasetChargeRatio` 不填表示走站点默认，不等同于 0。
+
+结果怎么讲给用户：
+- 成功后先报 `datasetId` / `datasetCode` 和页面链接（结果文本里已给出）。
+- 上链等待可能几分钟；超时不代表失败，让用户到网站核对状态，**不要直接重复发布**。
+- 临时 `.sealed` / `.meta.json` 会自动清理，不用找。
 
 ---
 
@@ -132,6 +161,7 @@ metadata:
 | 登录 / 扫码 / 切换账号 | `dianshu/login` |
 | 订单 / 下载 / 已购 / 钱包 | `dianshu/order` |
 | 搜索 / 推荐 / 我发布的 | `dianshu/search` |
+| 写数据描述文章 / 润色说明 | `dianshu/article` |
 | 调用 API | `dianshu/api` |
 
 ---

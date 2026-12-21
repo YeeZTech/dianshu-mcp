@@ -47,10 +47,24 @@ go build -o dianshu-mcp .
 | `-headless` | `false` | `true` = 后台模式（不弹浏览器）；`false` = 前台模式 |
 | `-port` | `18061` | HTTP 服务端口 |
 | `-output-dir` | `~/Downloads/dianshu-mcp/` | 自定义输出根目录 |
+| `-env` | `production` | 运行环境：`production` / `test`；`test` 会切换站点、API、数据 API、DOS、KMS 的默认地址（也可用 `DS_ENV` 覆盖） |
+| `-web-url` | `https://dianshudata.com` | 站点地址（详情页链接与 Origin/Referer，随 `-env` 切换；也可用 `DS_WEB_URL` 覆盖） |
+| `-api-url` | `https://api.dianshudata.com` | 典枢 API 地址（随 `-env` 切换；也可用 `DS_API_URL` 覆盖） |
+| `-data-api-url` | `https://data-api.dianshudata.com` | 数据 API 地址（随 `-env` 切换；也可用 `DS_DATA_API_URL` 覆盖） |
+| `-dos-url` | `https://dos.dianshudata.com` | 发布数据上传地址（对象存储，随 `-env` 切换；也可用 `DS_DOS_URL` 覆盖） |
+| `-kms-url` | `https://kms.dianshudata.com` | KMS 地址（随 `-env` 切换；也可用 `DS_KMS_URL` 覆盖） |
+
+环境切换：
+- `-env test`（或 `DS_ENV=test`）会把站点、API、数据 API、DOS、KMS 的默认地址切到 test 系列，与 dsh-dianshu-market 插件的环境预设一致。
+- 显式传入的 `-api-url`、`-dos-url` 等单个地址优先于环境预设；`DS_*` 环境变量最后生效、优先级最高。
+- 环境切换不会改动 cookies 文件，测试环境建议用 `-cookie-file` 单独指定，例如 `./dianshu-mcp -env test -cookie-file cookies-test.json`。
+- 下载时优先使用任务返回的 `downloadList` 地址（测试环境由它给出下载域名）；只有取不到时才回退到 `https://d.dianshudata.com`。
+- 登录入口也随环境切换：测试环境的 `get_login_qrcode` 会先打开典枢通行证 SSO 页，再自动进入微信扫码页；`open_login_browser` 在测试环境打开 SSO 页（支持扫码或账号密码登录）。
 
 输出目录：
 - 数据文件：`~/Downloads/dianshu-mcp/downloads/`
 - API 结果：`~/Downloads/dianshu-mcp/api-data/`
+- 发布草案：`~/Downloads/dianshu-mcp/publish-drafts/`（含确认码签名密钥，请勿分享）
 
 ### 导入 Skills & 配置 MCP
 
@@ -224,7 +238,7 @@ Skills 和 MCP 是两个独立配置，漏了任何一个都会失败。逐一�
 
 ---
 
-## MCP 工具清单（19 个）
+## MCP 工具清单（22 个）
 
 ### 账户与登录
 
@@ -255,7 +269,25 @@ Skills 和 MCP 是两个独立配置，漏了任何一个都会失败。逐一�
 | `search_datasets` | 按关键词搜索典枢平台数据集 |
 | `dataset_detail` | 获取数据集详细信息 |
 | `homepage_recommend` | 获取首页推荐（热门 / 高分数据集等） |
-| `my_datasets` | 获取我发布的数据集列表 |
+| `my_datasets` | 获取我发布的数据集列表（带上下架状态标签，可用 `status` 按 1 已上架 / 2 已下架 / 3 待审核 / 4 审核不通过筛选，`keyword` 按名称筛选） |
+| `dataset_listing` | 上架 / 下架自己发布的数据集（`offline` 立即下架；`online` 重新提交审核） |
+
+### 发布数据集（两段式）
+
+| 工具 | 说明 |
+|------|------|
+| `publish_data` | 生成发布草案和确认码；只读体检，不加密、不上传、不建集、不上链 |
+| `publish_confirm` | 用户明确同意后，凭草案 id + 确认码真正执行发布（不可撤销） |
+
+> 发布必须分两步：先调用 `publish_data` 生成草案，把草案完整展示给用户审核；用户明确同意后，才调用 `publish_confirm`。
+> 草案 30 分钟有效且只能执行一次；源数据或封面在草案生成后被修改会被拒绝。
+> 当前支持公开交付（`SL_PERMISSIVE`）、平台审计或自有服务器审计；暂不支持安全可控交付（`SL_SECURED`）。
+
+### 数据集上下架
+
+- `my_datasets` 会显示每条数据的上下架状态：`已上架` / `已下架` / `待审核` / `审核不通过`，并带上 `下架原因` 或被拒时的 `审核意见`。
+- `dataset_listing` 的 `action=offline` 立即下架（不是删除，市场不可见）；`action=online` 重新上架是**提交审核**，状态变为「待审核」，审核通过后才恢复，不是立刻上架。
+- 只有「已上架」能下架；只有「已下架 / 审核不通过」能重新上架；审核中的数据集不能操作。
 
 ### 个人中心
 
@@ -274,25 +306,27 @@ dianshu-mcp/
 ├── main.go                  # 入口
 ├── server.go                # 应用容器
 ├── routes.go                # HTTP 路由
-├── mcp.go                   # MCP 工具注册（19 个工具）
+├── mcp.go                   # MCP 工具注册（22 个工具）
 ├── config/config.go         # 统一配置
 ├── logger/logger.go         # 统一日志
-├── handler/handler.go       # MCP 处理层
-├── service/service.go       # 业务层
+├── handler/handler.go       # MCP 处理层（publish.go：发布；listing.go：上下架）
+├── service/service.go       # 业务层（publish.go：发布；listing.go：上下架）
 ├── dianshu/                 # 典枢平台 HTTP 客户端
 │   ├── api.go               # API 端点
 │   ├── auth.go              # 微信扫码登录
 │   ├── browser.go           # go-rod 浏览器
 │   ├── cookies.go           # Cookie 持久化
 │   ├── types.go             # 数据类型
-│   └── dataset_types.go     # 数据集类型
+│   ├── dataset_types.go     # 数据集类型
+│   └── dataset_listing.go   # 上下架状态与接口
 ├── pkg/                     # 独立 SDK 模块（与业务解耦）
 │   ├── chain/               # 链上操作（chain.go + signer.go）
 │   ├── crypto/              # 加密模块（ECDH+AES-CMAC+AES-GCM）
 │   ├── kms/                 # KMS 集成
 │   ├── pipeline/            # 下载管线
+│   ├── publish/             # 发布管线（密封、草案、DOS 上传、建集与上链）
 │   └── sdk/                 # 数据 API SDK
-├── .skill/dianshu/  # Agent Skill（主 + 4 子 skill）
+├── .skill/dianshu/  # Agent Skill（主 + 5 子 skill）
 ├── go.mod / go.sum
 └── README.md
 ```

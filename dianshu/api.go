@@ -20,8 +20,6 @@ import (
 )
 
 const (
-	baseAPIURL        = "https://api.dianshudata.com"
-	dataAPIDetailURL  = "https://data-api.dianshudata.com"
 	userAgent         = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
 	apiRequestTimeout = 30 * time.Second
 )
@@ -188,12 +186,19 @@ func (c *APIClient) GetTaskByCode(ctx context.Context, taskCode string) (*TaskIt
 	return &result.Data[0], nil
 }
 
-// ListMyDatasets 获取我的数据集列表
-func (c *APIClient) ListMyDatasets(ctx context.Context, pageNo, pageSize int) (*MyDatasetListResponse, error) {
+// ListMyDatasets 获取我的数据集列表（含上下架状态）。
+// status > 0 时按 datasetStatus 筛选；name 非空时按名称筛选。
+// 注意不要传 moderationFlag：带上它只看得到已过审的数据，下架/审核中/被拒的都会消失。
+func (c *APIClient) ListMyDatasets(ctx context.Context, pageNo, pageSize, status int, name string) (*MyDatasetListResponse, error) {
 	body := map[string]interface{}{
-		"pageNo":         pageNo,
-		"pageSize":       pageSize,
-		"moderationFlag": "Y",
+		"pageNo":   pageNo,
+		"pageSize": pageSize,
+	}
+	if status > 0 {
+		body["datasetStatus"] = status
+	}
+	if name != "" {
+		body["name"] = name
 	}
 	resp, err := c.doRequest(ctx, "POST", "/system/dataset/datasetList", body)
 	if err != nil {
@@ -238,14 +243,14 @@ func (c *APIClient) GetTaskPrivateKey(ctx context.Context, taskID int) (*TaskPri
 
 // DownloadFile 从典枢下载文件到本地路径。
 func DownloadFile(ctx context.Context, fileURL, destPath string) error {
-	url := "https://d.dianshudata.com/" + fileURL
+	url := downloadCDNBaseURL + "/" + strings.TrimLeft(fileURL, "/")
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return fmt.Errorf("创建下载请求失败: %w", err)
 	}
 	req.Header.Set("User-Agent", userAgent)
-	req.Header.Set("Origin", "https://dianshudata.com")
-	req.Header.Set("Referer", "https://dianshudata.com/")
+	req.Header.Set("Origin", siteBaseURL)
+	req.Header.Set("Referer", siteBaseURL+"/")
 	req.Header.Set("Accept", "*/*")
 
 	resp, err := http.DefaultClient.Do(req)
@@ -275,8 +280,6 @@ func DownloadFile(ctx context.Context, fileURL, destPath string) error {
 	logrus.Infof("下载完成: %s (%d bytes)", destPath, written)
 	return nil
 }
-
-const dataAPIGateway = "https://data-api.dianshudata.com"
 
 // GetAPIDetail 获取 API 产品详情（使用 data-api 子网关）
 func (c *APIClient) GetAPIDetail(ctx context.Context, apiID int) (*APIDetail, error) {
@@ -320,8 +323,8 @@ func GetHomepageRecommend(ctx context.Context) (*HomepageRecommendResponse, erro
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", userAgent)
-	req.Header.Set("Origin", "https://dianshudata.com")
-	req.Header.Set("Referer", "https://dianshudata.com/")
+	req.Header.Set("Origin", siteBaseURL)
+	req.Header.Set("Referer", siteBaseURL+"/")
 	req.Header.Set("Accept", "application/json, text/plain, */*")
 
 	resp, err := http.DefaultClient.Do(req)
@@ -436,8 +439,8 @@ func (c *APIClient) doRequest(ctx context.Context, method, path string, body int
 
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", userAgent)
-	req.Header.Set("Origin", "https://dianshudata.com")
-	req.Header.Set("Referer", "https://dianshudata.com/")
+	req.Header.Set("Origin", siteBaseURL)
+	req.Header.Set("Referer", siteBaseURL+"/")
 	req.Header.Set("Accept", "application/json, text/plain, */*")
 
 	if len(c.cookies) > 0 {
@@ -489,8 +492,8 @@ func (c *APIClient) doRequestToGateway(ctx context.Context, method, gateway, pat
 
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", userAgent)
-	req.Header.Set("Origin", "https://dianshudata.com")
-	req.Header.Set("Referer", "https://dianshudata.com/")
+	req.Header.Set("Origin", siteBaseURL)
+	req.Header.Set("Referer", siteBaseURL+"/")
 	req.Header.Set("Accept", "application/json, text/plain, */*")
 
 	if len(c.cookies) > 0 {

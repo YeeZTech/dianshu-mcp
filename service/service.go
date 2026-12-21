@@ -21,6 +21,7 @@ import (
 	"dianshu-mcp/dianshu"
 	"dianshu-mcp/logger"
 	"dianshu-mcp/pkg/chain"
+	"dianshu-mcp/pkg/kms"
 	"dianshu-mcp/pkg/matomo"
 	"dianshu-mcp/pkg/pipeline"
 	"dianshu-mcp/pkg/sdk"
@@ -37,6 +38,11 @@ type Service struct {
 
 // New creates a new Service with the given config.
 func New(cfg *config.Config) *Service {
+	// 把配置里的环境地址注入各 HTTP 客户端包：启动一次，后续所有请求都走当前环境。
+	dianshu.SetEndpoints(cfg.BaseAPIURL, cfg.DataAPIGateway, cfg.WebURL, cfg.DownloadCDN)
+	kms.SetBaseURL(cfg.BaseKMSURL)
+	sdk.SetBaseURL(cfg.DataAPIGateway)
+
 	s := &Service{cfg: cfg}
 	if cfg.MatomoEndpoint != "" && cfg.MatomoSiteID != "" {
 		s.matomo = matomo.New(cfg.MatomoEndpoint, cfg.MatomoSiteID)
@@ -507,7 +513,7 @@ func (s *Service) GetHomepageRecommend() (string, error) {
 
 // GetMyProfile
 
-func (s *Service) ListMyDatasets(pageNo, pageSize int) (string, error) {
+func (s *Service) ListMyDatasets(pageNo, pageSize, status int, name string) (string, error) {
 	all := s.cookies()
 	if len(all) == 0 {
 		return "", fmt.Errorf("未登录")
@@ -519,7 +525,7 @@ func (s *Service) ListMyDatasets(pageNo, pageSize int) (string, error) {
 		pageSize = 12
 	}
 	client := dianshu.NewAPIClient(all)
-	result, err := client.ListMyDatasets(context.Background(), pageNo, pageSize)
+	result, err := client.ListMyDatasets(context.Background(), pageNo, pageSize, status, name)
 	// GetMyWallet returns wallet balance information.
 	if err != nil {
 		return "", err
@@ -747,7 +753,16 @@ func formatMyDatasetList(result *dianshu.MyDatasetListResponse) string {
 	var sb strings.Builder
 	sb.WriteString(fmt.Sprintf("📂 我的数据集（第 %d/%d 页，共 %d 条）\n\n", result.Page.PageNo, result.Page.TotalPage, result.Page.Count))
 	for i, ds := range result.Data {
-		sb.WriteString(fmt.Sprintf("【%d】%s\nID: %d | 价格: %.4f\n\n", i+1, ds.DatasetName, ds.ID, ds.Price))
+		sb.WriteString(fmt.Sprintf("【%d】%s\n", i+1, ds.DatasetName))
+		sb.WriteString(fmt.Sprintf("ID: %d | 价格: %.4f | 状态: %s\n", ds.ID, ds.Price, dianshu.DatasetStatusLabel(ds.DatasetStatus)))
+		// 下架原因只在已下架时有意义；审核意见只在被拒时有意义。
+		if ds.DelistReason != "" {
+			sb.WriteString("下架原因: " + ds.DelistReason + "\n")
+		}
+		if ds.AuditReason != "" && ds.DatasetStatus == dianshu.DatasetStatusRejected {
+			sb.WriteString("审核意见: " + ds.AuditReason + "\n")
+		}
+		sb.WriteString("\n")
 	}
 	return sb.String()
 }
@@ -769,8 +784,9 @@ func ptrToStr(s *string, max int) string {
 // pattern=="api" 为 API 产品，其余为数据集。
 // datasetPageURL returns the detail page URL for a dataset or API product.
 func datasetPageURL(id int, pattern string) string {
+	base := strings.TrimRight(dianshu.SiteBaseURL(), "/")
 	if pattern == "api" {
-		return fmt.Sprintf("https://dianshudata.com/dataAPIDetail/%d", id)
+		return fmt.Sprintf("%s/dataAPIDetail/%d", base, id)
 	}
-	return fmt.Sprintf("https://dianshudata.com/dataDetail/%d", id)
+	return fmt.Sprintf("%s/dataDetail/%d", base, id)
 }

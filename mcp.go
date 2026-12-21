@@ -22,7 +22,7 @@ func initMCPServer(h *handler.App) *mcp.Server {
 		nil,
 	)
 	registerTools(srv, h)
-	logger.Info("MCP server initialized", "tools", 16)
+	logger.Info("MCP server initialized", "tools", 22)
 	return srv
 }
 
@@ -58,7 +58,12 @@ func registerTools(srv *mcp.Server, h *handler.App) {
 	add1(srv, "search_datasets", "搜索典枢平台上的数据集，可按关键词查找", true, h.SearchDatasets)
 	add1(srv, "dataset_detail", "获取典枢数据集的详细信息，需提供数据集 ID", true, h.DatasetDetail)
 	add0(srv, "homepage_recommend", "获取典枢平台首页推荐数据", true, false, h.HomepageRecommend)
-	add1(srv, "my_datasets", "获取我在典枢平台上发布的数据集列表", true, h.MyDatasets)
+	add1(srv, "my_datasets", "获取我在典枢平台上发布的数据集列表（含上下架状态）；可用 status 按 1 已上架 / 2 已下架 / 3 待审核 / 4 审核不通过筛选，keyword 按名称筛选", true, h.MyDatasets)
+	add1Write(srv, "dataset_listing", "上架 / 下架自己发布的数据集。offline 下架（立即生效，市场不可见，不是删除）；online 重新上架（提交审核，状态变「待审核」，审核通过后自动上架，不是立刻恢复）。已上架或审核中的数据重复提交会被拒。先用 my_datasets 查数据集 ID 与上下架状态；只有用户明确要求下架或重新上架时才调用。", h.DatasetListing)
+
+	// Publish
+	add1(srv, "publish_data", "生成数据集发布草案（第一步，只读体检：不加密、不上传、不建集、不上链）。返回草案与 6 位确认码，必须原样展示给用户审核；只有用户明确同意发布后，才可调用 publish_confirm。source 为本地文件或目录的绝对路径；cover 或 covers 至少一张。", true, h.PublishData)
+	add1Write(srv, "publish_confirm", "确认并真正发布数据集（第二步，不可撤销：封装→上传→建集→上链）。只能在用户看过 publish_data 草案并明确说「确认发布」之后调用，draftId 与 confirmCode 必须原样使用草案里的值。", h.ConfirmPublish)
 
 	// User
 	add0(srv, "get_my_profile", "获取当前登录账号的资料信息", true, false, h.GetMyProfile)
@@ -86,7 +91,20 @@ func add0(srv *mcp.Server, name, desc string, readOnly, destructive bool, fn fun
 // add1
 // add1 registers a tool with one typed argument.
 func add1[T any](srv *mcp.Server, name, desc string, readOnly bool, fn func(context.Context, T) *handler.ToolResult) {
+	add1Annotated(srv, name, desc, readOnly, false, fn)
+}
+
+// add1Write 注册一个带写副作用的单参数工具（标记 destructive，提醒宿主需要用户确认）。
+func add1Write[T any](srv *mcp.Server, name, desc string, fn func(context.Context, T) *handler.ToolResult) {
+	add1Annotated(srv, name, desc, false, true, fn)
+}
+
+// add1Annotated 注册一个单参数工具，并设置只读/破坏性注解。
+func add1Annotated[T any](srv *mcp.Server, name, desc string, readOnly, destructive bool, fn func(context.Context, T) *handler.ToolResult) {
 	ann := &mcp.ToolAnnotations{Title: name, ReadOnlyHint: readOnly}
+	if destructive {
+		ann.DestructiveHint = boolPtr(true)
+	}
 	mcp.AddTool(srv,
 		&mcp.Tool{Name: name, Description: desc, Annotations: ann},
 		withRecover(name, func(ctx context.Context, req *mcp.CallToolRequest, args T) (*mcp.CallToolResult, any, error) {
@@ -94,7 +112,6 @@ func add1[T any](srv *mcp.Server, name, desc string, readOnly bool, fn func(cont
 			return toCallResult(r), nil, nil
 		}),
 	)
-	// withRecover wraps a tool handler with panic recovery.
 }
 
 // withRecover 包装工具 handler 增加 panic 恢复。

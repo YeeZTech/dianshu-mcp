@@ -88,6 +88,10 @@ type MyDatasetItem struct {
 	CreateTime         int64   `json:"createTime"`
 	Status             int     `json:"status"`
 	SecurityLevel      string  `json:"securityLevel"`
+	// DatasetStatus 上下架状态：1 已上架 / 2 已下架 / 3 待审核 / 4 审核不通过。
+	DatasetStatus int    `json:"datasetStatus"`
+	DelistReason  string `json:"delistReason"`
+	AuditReason   string `json:"auditReason"`
 }
 
 // MyDatasetListResponse 我的数据集列表响应
@@ -117,6 +121,12 @@ type DatasetDetail struct {
 	SecurityLevel     string         `json:"securityLevel"`
 	DataSourceType    int            `json:"sourceType"`
 	ImageList         []DatasetImage `json:"imageList"`
+	// 上下架 / 重审需要的字段（仅「我的数据集详情」接口会返回）。
+	DatasetStatus int    `json:"datasetStatus"`
+	DelistReason  string `json:"delistReason"`
+	AuditReason   string `json:"auditReason"`
+	AuditType     int    `json:"auditType"`
+	RCRFromSeller any    `json:"rcrFromSeller"`
 }
 
 // DatasetDetailResponse 数据集详情响应

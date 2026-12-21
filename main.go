@@ -22,7 +22,7 @@ func main() {
 	observability.ApplySentryDefaults(cfg)
 	matomo.ApplyDefaults(cfg)
 
-	logger.Info("dianshu-mcp starting", "port", cfg.Port, "headless", cfg.Headless)
+	logger.Info("dianshu-mcp starting", "port", cfg.Port, "headless", cfg.Headless, "env", cfg.Env)
 
 	if observability.InitSentry(cfg) {
 		defer sentry.Flush(2 * time.Second)

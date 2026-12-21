@@ -27,6 +27,7 @@ type UserInfo struct {
 	ChainAddress         string  `json:"chainAddress"`         // 链上地址
 	Credential           string  `json:"credential"`           // 凭证
 	PrivateKey           string  `json:"privateKey"`           // 私钥 JSON
+	PublicKey            string  `json:"publicKey"`            // 公钥（128 位裸 hex，发布数据时用）
 	DatasetChargeRatio   float64 `json:"datasetChargeRatio"`   // 数据集分成比例
 	AlgorithmChargeRatio float64 `json:"algorithmChargeRatio"` // 算法分成比例
 	ComputingChargeRatio float64 `json:"computingChargeRatio"` // 算力分成比例

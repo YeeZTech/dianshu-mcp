@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -43,7 +44,7 @@ func Run(ctx context.Context, cfg Config, taskCode string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("查询任务: %w", err)
 	}
-	if task.FileURL == "" {
+	if task.FileURL == "" && pickDownloadURL(&task) == "" {
 		return "", fmt.Errorf("任务 %s 无可下载文件", taskCode)
 	}
 
@@ -198,15 +199,18 @@ func downloadAndUnseal(ctx context.Context, task *dianshu.TaskItem, sealedPriKey
 // downloadSealedFile 从 CDN 下载密封文件。
 // downloadSealedFile downloads a sealed file from CDN.
 func downloadSealedFile(ctx context.Context, task *dianshu.TaskItem, outputDir string) (string, error) {
-	url := "https://d.dianshudata.com/" + task.FileURL
+	url := pickDownloadURL(task)
+	if url == "" {
+		url = strings.TrimRight(dianshu.DownloadCDNBaseURL(), "/") + "/" + strings.TrimLeft(task.FileURL, "/")
+	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return "", fmt.Errorf("创建下载请求: %w", err)
 	}
 	req.Header.Set("User-Agent", "dianshu-mcp/1.0")
-	req.Header.Set("Origin", "https://dianshudata.com")
-	req.Header.Set("Referer", "https://dianshudata.com/")
+	req.Header.Set("Origin", dianshu.SiteBaseURL())
+	req.Header.Set("Referer", dianshu.SiteBaseURL()+"/")
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -222,7 +226,11 @@ func downloadSealedFile(ctx context.Context, task *dianshu.TaskItem, outputDir s
 		return "", fmt.Errorf("创建输出目录失败: %w", err)
 	}
 
-	destPath := filepath.Join(outputDir, task.FileURL)
+	fileName := task.FileURL
+	if fileName == "" {
+		fileName = filepath.Base(url)
+	}
+	destPath := filepath.Join(outputDir, fileName)
 	f, err := os.Create(destPath)
 	if err != nil {
 		return "", fmt.Errorf("创建文件失败: %w", err)
@@ -233,6 +241,29 @@ func downloadSealedFile(ctx context.Context, task *dianshu.TaskItem, outputDir s
 		return "", fmt.Errorf("写入文件失败: %w", err)
 	}
 	return destPath, nil
+}
+
+// pickDownloadURL 从任务的 downloadList 中取第一个下载地址。
+// 测试环境的下载域名与生产不同，所以优先用任务返回的地址（与 DSH 插件一致）；
+// 没有 downloadList 时由调用方回退到 DownloadCDNBaseURL + FileURL。
+func pickDownloadURL(task *dianshu.TaskItem) string {
+	if task == nil || len(task.DownloadList) == 0 {
+		return ""
+	}
+	// map 遍历顺序随机，按 key 排序保证每次取到同一个地址。
+	keys := make([]string, 0, len(task.DownloadList))
+	for k := range task.DownloadList {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		for _, item := range task.DownloadList[k] {
+			if u := strings.TrimSpace(item.URL); u != "" {
+				return u
+			}
+		}
+	}
+	return ""
 }
 
 // unsealFile 解密密封文件。

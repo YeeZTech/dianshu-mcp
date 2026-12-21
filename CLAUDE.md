@@ -17,7 +17,7 @@ dianshu-mcp/
 ├── main.go                  # 入口
 ├── server.go                # 应用容器
 ├── routes.go                # HTTP 路由（MCP + CORS）
-├── mcp.go                   # MCP 工具注册（16 个工具）
+├── mcp.go                   # MCP 工具注册（22 个工具）
 ├── config/config.go         # 统一配置
 ├── logger/logger.go         # 统一日志
 ├── handler/handler.go       # MCP 处理层
@@ -39,13 +39,16 @@ dianshu-mcp/
 └── .skill/dianshu/  # Agent Skills
 ```
 
-## MCP 工具清单（16 个）
+## MCP 工具清单（22 个）
 
 | 工具 | 功能 |
 |------|------|
 | `check_login_status` | 检查登录状态 |
 | `get_login_qrcode` | 微信扫码登录（返回 PNG 二维码） |
+| `wait_login` | 等待扫码登录完成 |
 | `delete_cookies` | 清除 cookies，切换账号 |
+| `open_login_browser` | 打开登录浏览器 |
+| `set_token` | 手动设置登录 token |
 | `list_orders` | 查询订单列表 |
 | `list_downloads` | 列出已购买的可下载数据 |
 | `download_order` | 下载并解密数据文件 |
@@ -55,7 +58,10 @@ dianshu-mcp/
 | `search_datasets` | 搜索典枢数据集 |
 | `dataset_detail` | 获取数据集详情 |
 | `homepage_recommend` | 首页推荐数据集 |
-| `my_datasets` | 我发布的数据集 |
+| `my_datasets` | 我发布的数据集（含上下架状态，可按 status / keyword 筛选） |
+| `dataset_listing` | 上架 / 下架自己发布的数据集（offline 立即下架；online 重新提交审核） |
+| `publish_data` | 生成发布草案和确认码（只读体检） |
+| `publish_confirm` | 用户确认后执行发布（不可撤销） |
 | `get_my_profile` | 获取账号资料 |
 | `get_my_wallet` | 获取钱包余额 |
 | `list_wallet_transactions` | 钱包交易明细 |

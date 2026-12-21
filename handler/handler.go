@@ -7,9 +7,11 @@ package handler
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"dianshu-mcp/pkg/matomo"
 	"dianshu-mcp/pkg/observability"
+	"dianshu-mcp/pkg/publish"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -57,11 +59,15 @@ type Service interface {
 	SearchDatasets(keyword string, pageNo, pageSize int) (string, error)
 	GetDatasetDetail(datasetID int) (string, error)
 	GetHomepageRecommend() (string, error)
-	ListMyDatasets(pageNo, pageSize int) (string, error)
+	ListMyDatasets(pageNo, pageSize, status int, name string) (string, error)
+	SetDatasetListing(datasetID int, action string) (string, error)
 	// 用户 / User
 	GetMyProfile() (string, error)
 	GetMyWallet() (string, error)
 	ListWalletTransactions(pageNo, pageSize int) (string, error)
+	// 发布 / Publish
+	PreparePublish(args publish.Args) (string, error)
+	ConfirmPublish(draftID, confirmCode string) (string, error)
 }
 
 // ── 内部类型 / Internal types ────────────────────────────
@@ -391,8 +397,10 @@ func (app *App) HomepageRecommend(ctx context.Context) *ToolResult {
 // MyDatasetsArgs my_datasets 工具参数。
 // MyDatasetsArgs holds parameters for the my_datasets tool.
 type MyDatasetsArgs struct {
-	PageNo   int `json:"pageNo,omitempty" jsonschema:"页码"`
-	PageSize int `json:"pageSize,omitempty" jsonschema:"每页数量"`
+	PageNo   int    `json:"pageNo,omitempty" jsonschema:"页码"`
+	PageSize int    `json:"pageSize,omitempty" jsonschema:"每页数量"`
+	Status   int    `json:"status,omitempty" jsonschema:"按上下架状态筛选：1 已上架，2 已下架，3 待审核，4 审核不通过；不填返回全部"`
+	Keyword  string `json:"keyword,omitempty" jsonschema:"按数据集名称关键词筛选（可选）"`
 }
 
 // MyDatasets 获取我发布的数据集列表。
@@ -404,9 +412,34 @@ func (app *App) MyDatasets(ctx context.Context, args MyDatasetsArgs) *ToolResult
 	if args.PageSize <= 0 {
 		args.PageSize = 10
 	}
-	r, err := app.Service.ListMyDatasets(args.PageNo, args.PageSize)
+	if args.Status != 0 && (args.Status < 1 || args.Status > 4) {
+		return errorResult("获取我的数据集失败: status 只能是 1 已上架、2 已下架、3 待审核、4 审核不通过")
+	}
+	r, err := app.Service.ListMyDatasets(args.PageNo, args.PageSize, args.Status, strings.TrimSpace(args.Keyword))
 	if err != nil {
 		return errorResultErr(ctx, "my_datasets", "获取我的数据集失败: ", err)
+	}
+	return textResult(r)
+}
+
+// DatasetListingArgs dataset_listing 工具参数。
+type DatasetListingArgs struct {
+	DatasetID int    `json:"datasetId" jsonschema:"自己发布的数据集 ID（可先用 my_datasets 查看）"`
+	Action    string `json:"action" jsonschema:"offline 下架（立即生效）或 online 重新上架（提交审核）"`
+}
+
+// DatasetListing 上架 / 下架自己发布的数据集。
+// DatasetListing handles the dataset_listing MCP tool.
+func (app *App) DatasetListing(ctx context.Context, args DatasetListingArgs) *ToolResult {
+	prefix := "设置数据集上下架失败: "
+	if args.Action == "offline" {
+		prefix = "下架数据集失败: "
+	} else if args.Action == "online" {
+		prefix = "上架数据集失败: "
+	}
+	r, err := app.Service.SetDatasetListing(args.DatasetID, args.Action)
+	if err != nil {
+		return errorResultErr(ctx, "dataset_listing", prefix, err)
 	}
 	return textResult(r)
 }

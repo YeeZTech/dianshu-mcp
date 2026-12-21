@@ -20,7 +20,15 @@ import (
 	"github.com/decred/dcrd/dcrec/secp256k1/v4"
 )
 
-const baseURL = "https://data-api.dianshudata.com"
+// baseURL 数据 API 地址，默认生产；启动时按运行环境由 SetBaseURL 覆盖。
+var baseURL = "https://data-api.dianshudata.com"
+
+// SetBaseURL 设置数据 API 基础地址；空字符串保持默认值。
+func SetBaseURL(value string) {
+	if v := strings.TrimRight(strings.TrimSpace(value), "/"); v != "" {
+		baseURL = v
+	}
+}
 
 // ---------- 密钥生成 ----------
 
