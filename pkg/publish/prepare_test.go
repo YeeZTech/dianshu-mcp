@@ -99,8 +99,8 @@ func TestPrepareGeneratesDraftReadOnly(t *testing.T) {
 	if res.ConfirmCode == "" || len(res.ConfirmCode) != 6 {
 		t.Fatalf("确认码异常: %q", res.ConfirmCode)
 	}
-	if norm := normalizeTags("a,b，a"); norm != "a;b" {
-		t.Fatalf("normalizeTags = %q", norm)
+	if norm := NormalizeTags("a,b，a"); norm != "a;b" {
+		t.Fatalf("NormalizeTags = %q", norm)
 	}
 	if d.Args.Tag != "a;b" {
 		t.Fatalf("草案里的标签应已规范化，got %q", d.Args.Tag)

@@ -30,6 +30,13 @@ type DatasetItem struct {
 	CreateTimeSQL      *string        `json:"createTimeSql"`
 }
 
+// DatasetAssessmentMethod 评估算法条目（详情接口 assessmentMethodIdList 元素）。
+// v0.11.2-edit_dataset
+type DatasetAssessmentMethod struct {
+	ID   int    `json:"id"`
+	Hash string `json:"hash"`
+}
+
 // DatasetImage 数据集图片
 type DatasetImage struct {
 	ImageURL   string `json:"imageUrl"`
@@ -127,6 +134,16 @@ type DatasetDetail struct {
 	AuditReason   string `json:"auditReason"`
 	AuditType     int    `json:"auditType"`
 	RCRFromSeller any    `json:"rcrFromSeller"`
+	// 编辑（元数据改后重新提审）需要的字段（v1.1.0-edit_dataset，
+	// 仅「我的数据集详情」接口返回；市场详情接口没有这几个键）。
+	// Hash 是数据文件的摘要，站点编辑时用它重签评估算法参数；
+	// 我们不重传文件，只做元数据合并，hash 原样保留在服务端。
+	Hash string `json:"hash"`
+	// 服务端返回的是 [{id, hash}] 对象数组（hash 用于重签评估参数）。
+	AssessmentMethodIdList []DatasetAssessmentMethod `json:"assessmentMethodIdList"`
+	DescFormat             string                    `json:"descFormat"`
+	ServerType             int                       `json:"serverType"`
+	ServerPublicKey        string                    `json:"serverPublicKey"`
 }
 
 // DatasetDetailResponse 数据集详情响应

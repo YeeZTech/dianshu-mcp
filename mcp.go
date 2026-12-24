@@ -59,7 +59,8 @@ func registerTools(srv *mcp.Server, h *handler.App) {
 	add1(srv, "dataset_detail", "获取典枢数据集的详细信息，需提供数据集 ID", true, h.DatasetDetail)
 	add0(srv, "homepage_recommend", "获取典枢平台首页推荐数据", true, false, h.HomepageRecommend)
 	add1(srv, "my_datasets", "获取我在典枢平台上发布的数据集列表（含上下架状态）；可用 status 按 1 已上架 / 2 已下架 / 3 待审核 / 4 审核不通过筛选，keyword 按名称筛选", true, h.MyDatasets)
-	add1Write(srv, "dataset_listing", "上架 / 下架自己发布的数据集。offline 下架（立即生效，市场不可见，不是删除）；online 重新上架（提交审核，状态变「待审核」，审核通过后自动上架，不是立刻恢复）。已上架或审核中的数据重复提交会被拒。先用 my_datasets 查数据集 ID 与上下架状态；只有用户明确要求下架或重新上架时才调用。", h.DatasetListing)
+	add1Write(srv, "dataset_listing", "上架 / 下架 / 删除自己发布的数据集。offline 下架（立即生效，市场不可见，不是删除）；online 重新上架（提交审核，状态变「待审核」，审核通过后自动上架，不是立刻恢复）；delete 删除（不可逆，仅已下架或审核不通过的数据可删，已上架需先 offline）。先用 my_datasets 查数据集 ID 与状态；只有用户明确要求下架、重新上架或删除时才调用。", h.DatasetListing)
+	add1Write(srv, "edit_dataset", "编辑自己发布的数据集的元数据（名称 / 价格 / 标签 / 说明 / 封面URL / 卖方佣金）。缺省字段沿用线上值；保存后状态变「待审核」（实测确认），需再过一轮平台审核。数据文件本身与文件后缀 pattern 不可改，换文件请重新发布。建议先把要改的字段与影响复述给用户，得到明确要求后再调用。", h.EditDataset)
 
 	// Publish
 	add1(srv, "publish_data", "生成数据集发布草案（第一步，只读体检：不加密、不上传、不建集、不上链）。返回草案与 6 位确认码，必须原样展示给用户审核；只有用户明确同意发布后，才可调用 publish_confirm。source 为本地文件或目录的绝对路径；cover 或 covers 至少一张。", true, h.PublishData)

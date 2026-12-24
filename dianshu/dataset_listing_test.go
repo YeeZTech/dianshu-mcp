@@ -211,8 +211,54 @@ func TestSetDatasetListingPreconditions(t *testing.T) {
 
 func TestSetDatasetListingUnknownAction(t *testing.T) {
 	client := NewAPIClient(map[string]string{"token": "test-token"})
-	err := client.SetDatasetListing(context.Background(), 42, "delete")
+	err := client.SetDatasetListing(context.Background(), 42, "destroy")
 	if err == nil || !strings.Contains(err.Error(), "未知操作") {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+// TestSetDatasetListingDelete v1.1.0-dataset_listing：delete 放行 / 拦截行为。
+func TestSetDatasetListingDelete(t *testing.T) {
+	cases := []struct {
+		status int
+		want   string // "" 表示应成功
+	}{
+		{status: DatasetStatusOffline, want: ""},
+		{status: DatasetStatusRejected, want: ""},
+		{status: DatasetStatusOnSale, want: "请先下架"},
+		{status: DatasetStatusPending, want: "审核中"},
+		{status: 0, want: ""}, // 老数据缺状态字段：交给服务端判定
+	}
+	for _, c := range cases {
+		t.Run(fmt.Sprintf("%d", c.status), func(t *testing.T) {
+			var deletePath string
+			detailCalls := 0
+			swapAPIForTest(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/system/dataset/datasetDetail" {
+					detailCalls++
+					_, _ = fmt.Fprintf(w, `{"resultCode":100,"data":{"id":42,"datasetStatus":%d}}`, c.status)
+					return
+				}
+				deletePath = r.URL.Path
+				_, _ = w.Write([]byte(`{"resultCode":100}`))
+			})
+			client := NewAPIClient(map[string]string{"token": "test-token"})
+			err := client.SetDatasetListing(context.Background(), 42, "delete")
+			if c.want == "" {
+				if err != nil {
+					t.Fatalf("err = %v, want nil", err)
+				}
+				if deletePath != "/system/dataset/deleteDataset" {
+					t.Fatalf("应调删除接口，实际请求路径 %q", deletePath)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("err = %v, want contains %q", err, c.want)
+			}
+			if deletePath != "" {
+				t.Fatalf("状态拦截后不应发删除请求")
+			}
+		})
 	}
 }

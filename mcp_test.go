@@ -34,8 +34,8 @@ func TestInitMCPServer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListTools: %v", err)
 	}
-	if len(res.Tools) != 22 {
-		t.Fatalf("工具数 = %d，期望 22", len(res.Tools))
+	if len(res.Tools) != 23 {
+		t.Fatalf("工具数 = %d，期望 23", len(res.Tools))
 	}
 	byName := map[string]*mcp.Tool{}
 	for _, tool := range res.Tools {
@@ -52,5 +52,9 @@ func TestInitMCPServer(t *testing.T) {
 	dl := byName["dataset_listing"]
 	if dl == nil || dl.Annotations == nil || dl.Annotations.DestructiveHint == nil || !*dl.Annotations.DestructiveHint {
 		t.Fatalf("dataset_listing 应标记 destructive")
+	}
+	ed := byName["edit_dataset"]
+	if ed == nil || ed.Annotations == nil || ed.Annotations.DestructiveHint == nil || !*ed.Annotations.DestructiveHint {
+		t.Fatalf("edit_dataset 应标记 destructive")
 	}
 }
