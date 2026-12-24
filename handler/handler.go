@@ -12,6 +12,7 @@ import (
 	"dianshu-mcp/pkg/matomo"
 	"dianshu-mcp/pkg/observability"
 	"dianshu-mcp/pkg/publish"
+	"dianshu-mcp/service"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -61,6 +62,7 @@ type Service interface {
 	GetHomepageRecommend() (string, error)
 	ListMyDatasets(pageNo, pageSize, status int, name string) (string, error)
 	SetDatasetListing(datasetID int, action string) (string, error)
+	EditDataset(datasetID int, args service.EditDatasetArgs) (string, error)
 	// 用户 / User
 	GetMyProfile() (string, error)
 	GetMyWallet() (string, error)
@@ -423,12 +425,13 @@ func (app *App) MyDatasets(ctx context.Context, args MyDatasetsArgs) *ToolResult
 }
 
 // DatasetListingArgs dataset_listing 工具参数。
+// v1.1.0-dataset_listing 增加 delete。
 type DatasetListingArgs struct {
 	DatasetID int    `json:"datasetId" jsonschema:"自己发布的数据集 ID（可先用 my_datasets 查看）"`
-	Action    string `json:"action" jsonschema:"offline 下架（立即生效）或 online 重新上架（提交审核）"`
+	Action    string `json:"action" jsonschema:"offline 下架（立即生效）、online 重新上架（提交审核）或 delete 删除（不可逆，仅已下架/审核不通过可删）"`
 }
 
-// DatasetListing 上架 / 下架自己发布的数据集。
+// DatasetListing 上架 / 下架 / 删除自己发布的数据集。
 // DatasetListing handles the dataset_listing MCP tool.
 func (app *App) DatasetListing(ctx context.Context, args DatasetListingArgs) *ToolResult {
 	prefix := "设置数据集上下架失败: "
@@ -436,10 +439,44 @@ func (app *App) DatasetListing(ctx context.Context, args DatasetListingArgs) *To
 		prefix = "下架数据集失败: "
 	} else if args.Action == "online" {
 		prefix = "上架数据集失败: "
+	} else if args.Action == "delete" {
+		prefix = "删除数据集失败: "
 	}
 	r, err := app.Service.SetDatasetListing(args.DatasetID, args.Action)
 	if err != nil {
 		return errorResultErr(ctx, "dataset_listing", prefix, err)
+	}
+	return textResult(r)
+}
+
+// EditDatasetArgs edit_dataset 工具参数。
+// 除 datasetId 外全部可选，缺省字段沿用线上值。
+// v1.1.0-edit_dataset
+type EditDatasetArgs struct {
+	DatasetID     int      `json:"datasetId" jsonschema:"要编辑的数据集 ID（先用 my_datasets 确认）"`
+	DatasetName   *string  `json:"datasetName,omitempty" jsonschema:"新名称；不改名不要传"`
+	Price         *float64 `json:"price,omitempty" jsonschema:"新售价（元），最小 0.1；不改价不要传"`
+	Tag           *string  `json:"tag,omitempty" jsonschema:"新标签，逗号或分号分隔，会整体替换旧标签；不改标签不要传"`
+	Description   *string  `json:"description,omitempty" jsonschema:"新的数据说明正文（HTML 或 Markdown，按 descFormat 解释）；不改说明不要传"`
+	DescFormat    *string  `json:"descFormat,omitempty" jsonschema:"说明格式：html 或 markdown。改了 description 未指定时按正文形态自动判定"`
+	ImageURLs     []string `json:"imageUrls,omitempty" jsonschema:"封面图片 URL 列表（https），按顺序整体替换现有封面；本地文件请先自行上传。不换封面不要传"`
+	RCRFromSeller *float64 `json:"rcrFromSeller,omitempty" jsonschema:"卖方佣金比例 0~90；不改不要传"`
+}
+
+// EditDataset 编辑数据集元数据。
+// EditDataset handles the edit_dataset MCP tool.
+func (app *App) EditDataset(ctx context.Context, args EditDatasetArgs) *ToolResult {
+	r, err := app.Service.EditDataset(args.DatasetID, service.EditDatasetArgs{
+		DatasetName:   args.DatasetName,
+		Price:         args.Price,
+		Tag:           args.Tag,
+		Description:   args.Description,
+		DescFormat:    args.DescFormat,
+		ImageURLs:     args.ImageURLs,
+		RCRFromSeller: args.RCRFromSeller,
+	})
+	if err != nil {
+		return errorResultErr(ctx, "edit_dataset", "编辑数据集失败: ", err)
 	}
 	return textResult(r)
 }

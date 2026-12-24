@@ -270,7 +270,8 @@ If still not working, call `check_login_status` manually to verify.
 | `dataset_detail` | Get dataset details |
 | `homepage_recommend` | Get homepage recommendations (popular / high-rated) |
 | `my_datasets` | Get my published datasets with listing status labels; optional `status` filter (1 on sale / 2 offline / 3 pending / 4 rejected) and `keyword` name filter |
-| `dataset_listing` | Take a published dataset on/off the market (`offline` = immediate; `online` = resubmit for review) |
+| `dataset_listing` | Take a published dataset on/off the market (`offline` = immediate; `online` = resubmit for review) or delete it (`delete`, irreversible) |
+| `edit_dataset` | Edit a published dataset's metadata (name / price / tags / description / cover URLs / seller commission). Omitted fields keep their live values; files and `pattern` cannot be changed. Submitting moves the dataset back to `pending review` |
 
 ### Dataset Publishing (two-step)
 
@@ -286,8 +287,9 @@ If still not working, call `check_login_status` manually to verify.
 ### Dataset Listing
 
 - `my_datasets` shows listing status (`on sale` / `offline` / `pending review` / `rejected`) plus the delist reason or review comments (when rejected).
-- `dataset_listing` with `action=offline` takes a dataset off the market immediately (not deleted). `action=online` submits it for review again; it becomes `pending` and only returns to the market after approval.
-- Only on-sale datasets can be taken offline; only offline / rejected datasets can be relisted; pending datasets cannot be changed.
+- `dataset_listing` with `action=offline` takes a dataset off the market immediately (not deleted). `action=online` submits it for review again; it becomes `pending` and only returns to the market after approval. `action=delete` removes the dataset permanently (irreversible; existing buyers' orders are unaffected).
+- Only on-sale datasets can be taken offline; only offline / rejected datasets can be relisted or deleted; pending datasets cannot be changed.
+- `edit_dataset` submits metadata changes through the same save endpoint the website's edit page uses; the dataset goes back to `pending review` after saving. Restating the intended changes to the user and getting explicit confirmation before calling it is recommended.
 
 ### Profile & Wallet
 
@@ -318,7 +320,8 @@ dianshu-mcp/
 │   ├── cookies.go           # Cookie persistence
 │   ├── types.go             # Data types
 │   ├── dataset_types.go     # Dataset types
-│   └── dataset_listing.go   # Listing status and actions
+│   ├── dataset_listing.go   # Listing status and actions
+│   └── dataset_edit.go      # Metadata editing (same save endpoint as the site's edit page)
 ├── pkg/                     # Standalone SDK modules
 │   ├── chain/               # On-chain ops (chain.go + signer.go)
 │   ├── crypto/              # Crypto (ECDH + AES-CMAC + AES-GCM)

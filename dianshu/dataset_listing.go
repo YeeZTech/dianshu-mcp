@@ -50,17 +50,46 @@ func CanRelistDataset(status int) bool {
 	return status == DatasetStatusOffline || status == DatasetStatusRejected
 }
 
-// SetDatasetListing 上架或下架自己发布的数据集。
-// action：offline 下架（立即生效）；online 重新上架（先取详情再 save，状态变「待审核」）。
+// SetDatasetListing 上架、下架或删除自己发布的数据集。
+// action：offline 下架（立即生效）；online 重新上架（先取详情再 save，状态变「待审核」）；
+// delete 删除（不可逆，站点仅允许对已下架/审核不通过的数据操作）。
+// v1.1.0-dataset_listing 增加 delete。
 func (c *APIClient) SetDatasetListing(ctx context.Context, datasetID int, action string) error {
 	switch action {
 	case "offline":
 		return c.delistDataset(ctx, datasetID)
 	case "online":
 		return c.relistDataset(ctx, datasetID)
+	case "delete":
+		return c.deleteDataset(ctx, datasetID)
 	default:
-		return fmt.Errorf("未知操作：%s（只支持 offline / online）", action)
+		return fmt.Errorf("未知操作：%s（只支持 offline / online / delete）", action)
 	}
+}
+
+// CanDeleteDataset 判断当前状态能否删除：已上架需先下架；审核中不可删。
+// 站点「我的数据」页只对已下架（status=2）显示删除按钮；审核不通过同样允许删。
+func CanDeleteDataset(status int) bool {
+	return status == DatasetStatusOffline || status == DatasetStatusRejected
+}
+
+// deleteDataset 删除数据集：先查状态拦掉「还挂在架上」和「审核中」，再调站点删除接口。
+func (c *APIClient) deleteDataset(ctx context.Context, datasetID int) error {
+	detail, err := c.getMyDatasetDetail(ctx, datasetID)
+	if err != nil {
+		return err
+	}
+	// 老数据缺 datasetStatus（=0）时不拦，交给服务端判定（与 delist 一致）。
+	if detail.DatasetStatus != 0 && !CanDeleteDataset(detail.DatasetStatus) {
+		if detail.DatasetStatus == DatasetStatusOnSale {
+			return fmt.Errorf("数据集仍在架上，请先下架（action=offline）再删除")
+		}
+		if detail.DatasetStatus == DatasetStatusPending {
+			return fmt.Errorf("数据集正在审核中，不能删除；请等审核结束")
+		}
+		return fmt.Errorf("当前状态不能删除：%s", DatasetStatusLabel(detail.DatasetStatus))
+	}
+	return c.postDatasetAction(ctx, "/system/dataset/deleteDataset", map[string]interface{}{"datasetId": datasetID})
 }
 
 // getMyDatasetDetail 取「我的数据集」详情（上下架前判断状态用）。

@@ -98,9 +98,9 @@ func FingerprintCovers(items []CoverItem) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// normalizeTags 把用户输入的标签统一成平台要求的分号分隔格式。
+// NormalizeTags 把用户输入的标签统一成平台要求的分号分隔格式。
 // 平台后端只会补尾部分号，不认逗号；传 "a,b" 会存成一个标签。
-func normalizeTags(input string) string {
+func NormalizeTags(input string) string {
 	parts := strings.FieldsFunc(input, func(r rune) bool {
 		switch r {
 		case ',', '，', ';', '；', '、', '\r', '\n':

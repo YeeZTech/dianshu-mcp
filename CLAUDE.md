@@ -17,7 +17,7 @@ dianshu-mcp/
 ├── main.go                  # 入口
 ├── server.go                # 应用容器
 ├── routes.go                # HTTP 路由（MCP + CORS）
-├── mcp.go                   # MCP 工具注册（22 个工具）
+├── mcp.go                   # MCP 工具注册（23 个工具）
 ├── config/config.go         # 统一配置
 ├── logger/logger.go         # 统一日志
 ├── handler/handler.go       # MCP 处理层
@@ -28,7 +28,9 @@ dianshu-mcp/
 │   ├── browser.go           # go-rod 浏览器
 │   ├── cookies.go           # Cookie 持久化
 │   ├── types.go             # 数据类型
-│   └── dataset_types.go     # 数据集类型
+│   ├── dataset_types.go     # 数据集类型
+│   ├── dataset_listing.go   # 上下架 / 删除
+│   └── dataset_edit.go      # 元数据编辑
 ├── pkg/                     # 独立 SDK 模块（与业务解耦）
 │   ├── chain/               # 链上操作
 │   ├── crypto/              # 加密模块
@@ -39,7 +41,7 @@ dianshu-mcp/
 └── .skill/dianshu/  # Agent Skills
 ```
 
-## MCP 工具清单（22 个）
+## MCP 工具清单（23 个）
 
 | 工具 | 功能 |
 |------|------|
@@ -59,7 +61,8 @@ dianshu-mcp/
 | `dataset_detail` | 获取数据集详情 |
 | `homepage_recommend` | 首页推荐数据集 |
 | `my_datasets` | 我发布的数据集（含上下架状态，可按 status / keyword 筛选） |
-| `dataset_listing` | 上架 / 下架自己发布的数据集（offline 立即下架；online 重新提交审核） |
+| `dataset_listing` | 上架 / 下架 / 删除自己发布的数据集（offline 立即下架；online 重新提交审核；delete 不可逆删除） |
+| `edit_dataset` | 编辑数据集元数据（名称/价格/标签/说明/封面/分佣，保存后变待审核；文件与 pattern 不可改） |
 | `publish_data` | 生成发布草案和确认码（只读体检） |
 | `publish_confirm` | 用户确认后执行发布（不可撤销） |
 | `get_my_profile` | 获取账号资料 |

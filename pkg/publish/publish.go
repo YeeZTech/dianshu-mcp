@@ -107,7 +107,7 @@ func validateArgs(args *Args) error {
 	}
 	args.DescFormat = normalizeDescFormat(args.DescFormat)
 	args.Pattern = strings.TrimSpace(args.Pattern)
-	args.Tag = normalizeTags(args.Tag)
+	args.Tag = NormalizeTags(args.Tag)
 	if len(args.Tag) > MaxTagsLength {
 		return fmt.Errorf("标签总长度 %d 超过平台上限 %d 字符，请减少标签", len(args.Tag), MaxTagsLength)
 	}
