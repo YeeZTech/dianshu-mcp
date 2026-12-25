@@ -75,4 +75,4 @@ dianshu-mcp/
 - Web 框架：Gin
 - MCP SDK：`github.com/modelcontextprotocol/go-sdk`
 - 浏览器自动化：`github.com/go-rod/rod`
-- MCP 传输：Streamable HTTP（`:18061`）
+- MCP 传输：stdio（默认，Agent 直接拉起，不占端口）；`-stdio=false` 切换 Streamable HTTP（`:18061`）

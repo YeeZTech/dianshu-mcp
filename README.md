@@ -38,14 +38,19 @@ go build -o dianshu-mcp .
 
 ### Launch
 
+The default transport is **stdio**: the binary is spawned directly by your agent's MCP config, exits when done, **opens no port, needs no daemon and no manual launch**. For everyday use skip this section and go to "Import Skills & Configure MCP" below.
+
+To run it as a persistent HTTP server instead (remote access or multiple clients sharing one instance), turn stdio off explicitly:
+
 ```bash
-./dianshu-mcp -headless=true
+./dianshu-mcp -stdio=false -headless=true
 ```
 
 | Flag | Default | Description |
 |------|---------|-------------|
+| `-stdio` | `true` | Serve MCP over stdin/stdout (default). Pass `-stdio=false` to run the HTTP server instead (override with `DS_STDIO`) |
 | `-headless` | `false` | `true` = background mode (no browser popup); `false` = foreground mode |
-| `-port` | `18061` | HTTP listen port |
+| `-port` | `18061` | HTTP listen port (only used with `-stdio=false`) |
 | `-output-dir` | `~/Downloads/dianshu-mcp/` | Override output directory |
 | `-env` | `production` | Runtime environment: `production` / `test`; `test` switches the default site, API, data API, DOS and KMS endpoints (override with `DS_ENV`) |
 | `-web-url` | `https://dianshudata.com` | Web site base URL (detail links and Origin/Referer; follows `-env`; override with `DS_WEB_URL`) |
@@ -70,6 +75,8 @@ Output paths:
 
 Copy `.skill/dianshu/` to your agent's skills directory, then configure the MCP connection. Both steps are required.
 
+All examples below use the default stdio setup: replace `command` with the **absolute path** to the extracted `dianshu-mcp` binary. If you started the persistent HTTP server with `-stdio=false`, use `"transport": "streamable-http"` + `"url": "http://<server-host>:18061/mcp"` for the entry instead (Claude Code uses the `"type"` field).
+
 #### Hermes
 
 **Import Skills:** `cp -r .skill/dianshu ~/.hermes/skills/`
@@ -78,10 +85,10 @@ Copy `.skill/dianshu/` to your agent's skills directory, then configure the MCP 
 ```yaml
 mcp_servers:
   dianshu-mcp:
-    transport: streamable-http
-    url: http://localhost:18061/mcp
+    command: /absolute/path/to/dianshu-mcp
+    args: []
 ```
-Or via CLI: `hermes config set mcp_servers.dianshu-mcp.transport streamable-http` and `hermes config set mcp_servers.dianshu-mcp.url http://localhost:18061/mcp`
+Or via CLI: `hermes config set mcp_servers.dianshu-mcp.command /absolute/path/to/dianshu-mcp`
 
 #### Claude Code
 
@@ -92,13 +99,13 @@ Or via CLI: `hermes config set mcp_servers.dianshu-mcp.transport streamable-http
 {
   "mcpServers": {
     "dianshu-mcp": {
-      "type": "streamable-http",
-      "url": "http://localhost:18061/mcp"
+      "command": "/absolute/path/to/dianshu-mcp",
+      "args": []
     }
   }
 }
 ```
-> ⚠️ Claude Code uses `"type"` instead of `"transport"`.
+> ⚠️ Claude Code needs no `type` field for stdio servers; if you switch it to the HTTP option, write `"type": "streamable-http"` — not `"transport"`.
 
 #### Cursor
 
@@ -109,8 +116,8 @@ Or via CLI: `hermes config set mcp_servers.dianshu-mcp.transport streamable-http
 {
   "mcpServers": {
     "dianshu-mcp": {
-      "transport": "streamable-http",
-      "url": "http://localhost:18061/mcp"
+      "command": "/absolute/path/to/dianshu-mcp",
+      "args": []
     }
   }
 }
@@ -120,13 +127,13 @@ Or via CLI: `hermes config set mcp_servers.dianshu-mcp.transport streamable-http
 
 **Import Skills:** `cp -r .skill/dianshu .trae/skills/`
 
-**Configure MCP:** Open Settings → MCP → Manual Add, or edit `.trae/mcp.json`:
+**Configure MCP:** Open Settings → MCP → Manual Add (choose the local-command type), or edit `.trae/mcp.json`:
 ```json
 {
   "mcpServers": {
     "dianshu-mcp": {
-      "transport": "streamable-http",
-      "url": "http://localhost:18061/mcp"
+      "command": "/absolute/path/to/dianshu-mcp",
+      "args": []
     }
   }
 }
@@ -141,8 +148,8 @@ Or via CLI: `hermes config set mcp_servers.dianshu-mcp.transport streamable-http
 {
   "mcpServers": {
     "dianshu-mcp": {
-      "transport": "streamable-http",
-      "url": "http://localhost:18061/mcp"
+      "command": "/absolute/path/to/dianshu-mcp",
+      "args": []
     }
   }
 }
@@ -157,8 +164,8 @@ Or via CLI: `hermes config set mcp_servers.dianshu-mcp.transport streamable-http
 {
   "mcpServers": {
     "dianshu-mcp": {
-      "transport": "streamable-http",
-      "url": "http://localhost:18061/mcp"
+      "command": "/absolute/path/to/dianshu-mcp",
+      "args": []
     }
   }
 }
@@ -173,8 +180,8 @@ Or via CLI: `hermes config set mcp_servers.dianshu-mcp.transport streamable-http
 {
   "mcpServers": {
     "dianshu-mcp": {
-      "transport": "streamable-http",
-      "url": "http://localhost:18061/mcp"
+      "command": "/absolute/path/to/dianshu-mcp",
+      "args": []
     }
   }
 }
@@ -184,13 +191,13 @@ Or via CLI: `hermes config set mcp_servers.dianshu-mcp.transport streamable-http
 
 **Import Skills:** `cp -r .skill/dianshu .tongyi/skills/`
 
-**Configure MCP:** Avatar → Personal Settings → MCP → + → Manual Add (SSE type, enter name + `http://localhost:18061/mcp`), or edit `.tongyi/mcp.json`:
+**Configure MCP:** Avatar → Personal Settings → MCP → + → Manual Add (choose the local-command/stdio type, enter the binary's absolute path), or edit `.tongyi/mcp.json`:
 ```json
 {
   "mcpServers": {
     "dianshu-mcp": {
-      "transport": "streamable-http",
-      "url": "http://localhost:18061/mcp"
+      "command": "/absolute/path/to/dianshu-mcp",
+      "args": []
     }
   }
 }
@@ -205,8 +212,8 @@ Or via CLI: `hermes config set mcp_servers.dianshu-mcp.transport streamable-http
 {
   "mcpServers": {
     "dianshu-mcp": {
-      "transport": "streamable-http",
-      "url": "http://localhost:18061/mcp"
+      "command": "/absolute/path/to/dianshu-mcp",
+      "args": []
     }
   }
 }
@@ -230,9 +237,8 @@ After connecting your agent, say "Log in to Dianshu" to scan the QR code. Then u
 Skills and MCP are two independent configurations — missing either causes failure:
 
 1. Skills copied to agent's skills directory?
-2. MCP config has `http://localhost:18061/mcp`?
-3. `dianshu-mcp` server running?
-4. Restart agent
+2. MCP config has a `dianshu-mcp` entry? For stdio, check `command` points to the binary's absolute path and the file is executable; for HTTP, check the server was started with `-stdio=false` and the URL/port are correct.
+3. Restart agent
 
 If still not working, call `check_login_status` manually to verify.
 

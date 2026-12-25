@@ -17,7 +17,9 @@ func init() {
 		FullTimestamp:   true,
 		TimestampFormat: "2006-01-02 15:04:05",
 	})
-	log.SetOutput(os.Stdout)
+	// 日志必须走 stderr：stdio 传输模式下 stdout 是 JSON-RPC 协议通道，
+	// 任何日志写到 stdout 都会破坏协议流。HTTP 模式同样无害。
+	log.SetOutput(os.Stderr)
 }
 
 // SetLevel sets the minimum log level.

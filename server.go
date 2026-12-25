@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 
 	"dianshu-mcp/config"
@@ -31,4 +32,11 @@ func (s *server) start(cfg *config.Config) error {
 	addr := fmt.Sprintf(":%d", cfg.Port)
 	logger.Info("HTTP server starting", "port", cfg.Port)
 	return router.Run(addr)
+}
+
+// runStdio 以 stdio 传输运行 MCP：由客户端把本进程拉为子进程，
+// 通过 stdin/stdout 交换 JSON-RPC 消息，不开任何端口。
+func (s *server) runStdio() error {
+	logger.Info("stdio transport starting")
+	return s.mcpServer.Run(context.Background(), &mcp.StdioTransport{})
 }

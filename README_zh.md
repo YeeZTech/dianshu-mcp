@@ -38,14 +38,19 @@ go build -o dianshu-mcp .
 
 ### 启动服务
 
+默认传输为 **stdio**：可执行文件由 Agent 的 MCP 配置直接拉起，用完即退，**不开端口、无需常驻、无需手动启动**。日常使用跳过本节，直接看下面的「导入 Skills & 配置 MCP」。
+
+如需以常驻 HTTP 服务方式运行（远程或多客户端共享接入），显式关闭 stdio：
+
 ```bash
-./dianshu-mcp -headless=true
+./dianshu-mcp -stdio=false -headless=true
 ```
 
 | 参数 | 默认值 | 说明 |
 |------|--------|------|
+| `-stdio` | `true` | 通过 stdin/stdout 提供 MCP 服务（默认）；`-stdio=false` 切换为 HTTP 监听（也可用 `DS_STDIO` 覆盖） |
 | `-headless` | `false` | `true` = 后台模式（不弹浏览器）；`false` = 前台模式 |
-| `-port` | `18061` | HTTP 服务端口 |
+| `-port` | `18061` | HTTP 服务端口（仅 `-stdio=false` 时生效） |
 | `-output-dir` | `~/Downloads/dianshu-mcp/` | 自定义输出根目录 |
 | `-env` | `production` | 运行环境：`production` / `test`；`test` 会切换站点、API、数据 API、DOS、KMS 的默认地址（也可用 `DS_ENV` 覆盖） |
 | `-web-url` | `https://dianshudata.com` | 站点地址（详情页链接与 Origin/Referer，随 `-env` 切换；也可用 `DS_WEB_URL` 覆盖） |
@@ -70,6 +75,8 @@ go build -o dianshu-mcp .
 
 将 `.skill/dianshu/` 复制到对应 Agent 的 skills 目录，然后配置 MCP 连接。两步都必须完成。
 
+以下示例均为默认的 stdio 接入：把 `command` 换成解压后 `dianshu-mcp` 可执行文件的**绝对路径**。若你按上文以 `-stdio=false` 起了常驻 HTTP 服务，则把示例中的服务器条目换成 `"transport": "streamable-http"` + `"url": "http://<服务器地址>:18061/mcp"`（Claude Code 用 `"type"` 字段）。
+
 #### Hermes
 
 **导入 Skills：** `cp -r .skill/dianshu ~/.hermes/skills/`
@@ -78,10 +85,10 @@ go build -o dianshu-mcp .
 ```yaml
 mcp_servers:
   dianshu-mcp:
-    transport: streamable-http
-    url: http://localhost:18061/mcp
+    command: /absolute/path/to/dianshu-mcp
+    args: []
 ```
-或通过命令：`hermes config set mcp_servers.dianshu-mcp.transport streamable-http` 和 `hermes config set mcp_servers.dianshu-mcp.url http://localhost:18061/mcp`
+或通过命令：`hermes config set mcp_servers.dianshu-mcp.command /absolute/path/to/dianshu-mcp`
 
 #### Claude Code
 
@@ -92,13 +99,13 @@ mcp_servers:
 {
   "mcpServers": {
     "dianshu-mcp": {
-      "type": "streamable-http",
-      "url": "http://localhost:18061/mcp"
+      "command": "/absolute/path/to/dianshu-mcp",
+      "args": []
     }
   }
 }
 ```
-> ⚠️ Claude Code 使用 `"type"` 字段，非 `"transport"`。
+> ⚠️ Claude Code 的 stdio 配置无需 `type` 字段；若改用 HTTP 接入，需写 `"type": "streamable-http"`，而非 `"transport"`。
 
 #### Cursor
 
@@ -109,8 +116,8 @@ mcp_servers:
 {
   "mcpServers": {
     "dianshu-mcp": {
-      "transport": "streamable-http",
-      "url": "http://localhost:18061/mcp"
+      "command": "/absolute/path/to/dianshu-mcp",
+      "args": []
     }
   }
 }
@@ -120,13 +127,13 @@ mcp_servers:
 
 **导入 Skills：** `cp -r .skill/dianshu .trae/skills/`
 
-**配置 MCP：** 打开设置 → MCP → 手动添加，或编辑 `.trae/mcp.json`：
+**配置 MCP：** 打开设置 → MCP → 手动添加（类型选本地命令），或编辑 `.trae/mcp.json`：
 ```json
 {
   "mcpServers": {
     "dianshu-mcp": {
-      "transport": "streamable-http",
-      "url": "http://localhost:18061/mcp"
+      "command": "/absolute/path/to/dianshu-mcp",
+      "args": []
     }
   }
 }
@@ -141,8 +148,8 @@ mcp_servers:
 {
   "mcpServers": {
     "dianshu-mcp": {
-      "transport": "streamable-http",
-      "url": "http://localhost:18061/mcp"
+      "command": "/absolute/path/to/dianshu-mcp",
+      "args": []
     }
   }
 }
@@ -157,8 +164,8 @@ mcp_servers:
 {
   "mcpServers": {
     "dianshu-mcp": {
-      "transport": "streamable-http",
-      "url": "http://localhost:18061/mcp"
+      "command": "/absolute/path/to/dianshu-mcp",
+      "args": []
     }
   }
 }
@@ -173,8 +180,8 @@ mcp_servers:
 {
   "mcpServers": {
     "dianshu-mcp": {
-      "transport": "streamable-http",
-      "url": "http://localhost:18061/mcp"
+      "command": "/absolute/path/to/dianshu-mcp",
+      "args": []
     }
   }
 }
@@ -184,13 +191,13 @@ mcp_servers:
 
 **导入 Skills：** `cp -r .skill/dianshu .tongyi/skills/`
 
-**配置 MCP：** 右上角头像 → 个人设置 → MCP 服务 → + → 手工添加（SSE 类型，填名称和 `http://localhost:18061/mcp`），或编辑 `.tongyi/mcp.json`：
+**配置 MCP：** 右上角头像 → 个人设置 → MCP 服务 → + → 手工添加（类型选本地命令/stdio，填可执行文件绝对路径），或编辑 `.tongyi/mcp.json`：
 ```json
 {
   "mcpServers": {
     "dianshu-mcp": {
-      "transport": "streamable-http",
-      "url": "http://localhost:18061/mcp"
+      "command": "/absolute/path/to/dianshu-mcp",
+      "args": []
     }
   }
 }
@@ -205,8 +212,8 @@ mcp_servers:
 {
   "mcpServers": {
     "dianshu-mcp": {
-      "transport": "streamable-http",
-      "url": "http://localhost:18061/mcp"
+      "command": "/absolute/path/to/dianshu-mcp",
+      "args": []
     }
   }
 }
@@ -230,9 +237,8 @@ Agent 连接成功后，说「登录典枢」即可扫码登录。之后可用�
 Skills 和 MCP 是两个独立配置，漏了任何一个都会失败。逐一确认：
 
 1. Skills 已复制到 Agent 的 skills 目录？
-2. MCP 配置文件中已添加 `http://localhost:18061/mcp`？
-3. `dianshu-mcp` 服务正在运行？
-4. 重启 Agent
+2. MCP 配置文件中已添加 `dianshu-mcp` 条目？stdio 接入确认 `command` 是可执行文件的绝对路径且有执行权限；HTTP 接入确认服务已用 `-stdio=false` 启动、地址端口正确。
+3. 重启 Agent
 
 仍不行则手动调用 `check_login_status` 验证连接。
 
