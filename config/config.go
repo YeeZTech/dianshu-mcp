@@ -79,6 +79,7 @@ type Config struct {
 	Port     int
 	Headless bool
 	Env      string // 运行环境：production（默认）或 test
+	Stdio    bool   // true 时不启 HTTP 端口，通过 stdin/stdout 提供 MCP 服务
 
 	// Observability
 	SentryDSN         string
@@ -116,6 +117,7 @@ func DefaultConfig() *Config {
 		Port:              18061,
 		Headless:          false,
 		Env:               EnvProduction,
+		Stdio:             true, // 默认 stdio：客户端拉起子进程即用，不占端口
 		SentryDSN:         "",
 		SentryEnvironment: "local",
 		SentryRelease:     "",
@@ -148,6 +150,7 @@ func parseFlags(fs *flag.FlagSet, args []string, getenv func(string) string) *Co
 	cfg := DefaultConfig()
 
 	fs.IntVar(&cfg.Port, "port", cfg.Port, "HTTP server port")
+	fs.BoolVar(&cfg.Stdio, "stdio", cfg.Stdio, "Serve MCP over stdin/stdout (default). Pass -stdio=false to run the HTTP server on -port instead")
 	fs.BoolVar(&cfg.Headless, "headless", cfg.Headless, "Run browser in headless mode")
 	fs.StringVar(&cfg.Env, "env", cfg.Env, "Runtime environment: production or test (switches site, API, DOS, KMS and data API defaults)")
 	fs.StringVar(&cfg.SentryDSN, "sentry-dsn", cfg.SentryDSN, "Sentry DSN")
@@ -180,6 +183,10 @@ func parseFlags(fs *flag.FlagSet, args []string, getenv func(string) string) *Co
 	applyEnvPreset(cfg, explicit)
 
 	// Apply environment variable overrides（环境变量最后生效）
+	// DS_STDIO 可显式开/关 stdio（默认开启）；空值不改动。
+	if v := getenv("DS_STDIO"); v != "" {
+		cfg.Stdio = v == "1" || strings.EqualFold(v, "true")
+	}
 	if v := getenv("DS_PORT"); v != "" {
 		cfg.Port = atoiOrDefault(v, cfg.Port)
 	}
